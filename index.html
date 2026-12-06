@@ -511,6 +511,9 @@
   .output.success { border-color: rgba(16, 185, 129, 0.4); }
   .output.error { border-color: rgba(239, 68, 68, 0.4); }
 
+  /* ============ FAUCET CLAIM ============ */
+  .fc-log { max-height: 300px; }
+
   /* ============ ROOM READER (STEP 4) ============ */
   .check-row { display: flex; gap: 18px; flex-wrap: wrap; }
   .check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text); cursor: pointer; padding: 6px 0; }
@@ -794,6 +797,68 @@
     <div class="output" id="readOutput"></div>
   </section>
 
+  <!-- FAUCET CLAIM -->
+  <section class="card" id="faucetCard">
+    <div class="card-head">
+      <div class="card-num">💧</div>
+      <div>
+        <div class="card-title">Faucet Claim</div>
+        <div class="card-sub">Claim testnet FLOP from your own browser — your IP, your keys, your code</div>
+      </div>
+    </div>
+
+    <div class="callout note" style="margin-bottom:14px;">
+      <span class="callout-icon">🔒</span>
+      <div>
+        <strong>Your seed never leaves this browser.</strong> It is used once to derive your wallet address, then dropped. Signing happens locally; only your address, a nonce, and the signature are ever sent. The seed field has no show button, is never saved, and is wiped the moment a grant lands or you press Stop.
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="fcSeed">Wallet Seed (12 words)</label>
+      <input type="password" id="fcSeed" placeholder="Your 12-word Flop wallet seed — never leaves your browser" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <div class="field-hint">Paste the seed of the wallet you already use on Flop testnet. No new wallet is created. A DID is not needed for a faucet claim.</div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" id="fcDeriveBtn">Derive Address</button>
+    </div>
+
+    <div class="output" id="fcAddress"></div>
+
+    <div class="field check-row" style="margin-top:12px;">
+      <label class="check"><input type="checkbox" id="fcConfirm"> <span>This address matches my Flop wallet</span></label>
+    </div>
+
+    <div class="field">
+      <label>Faucet status (live)</label>
+      <div class="output show" id="fcLimits">Loading faucet limits…</div>
+      <div class="btn-row" style="margin-top:10px;">
+        <button class="btn btn-secondary" id="fcRefreshLimits">Refresh Limits</button>
+      </div>
+      <div class="field-hint" id="fcBalance">Balance: —</div>
+    </div>
+
+    <div class="field">
+      <label>Claim path</label>
+      <div class="check-row">
+        <label class="check"><input type="radio" name="fcPath" id="fcPathDirect" checked> <span>Direct — from this browser (recommended, your own IP)</span></label>
+        <label class="check"><input type="radio" name="fcPath" id="fcPathProxy"> <span>Via CoreSign proxy (fallback — shared IP, readable reply)</span></label>
+      </div>
+      <div class="field-hint">Direct: the claim is sent straight from your browser, so it races from your own IP — but the faucet's reply cannot be read from this site, so a grant is confirmed by your on-chain balance instead. Proxy: the reply (including the tx hash) is readable, but the claim travels from a shared server IP.</div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-secondary" id="fcDryBtn" disabled>Dry-Run</button>
+      <button class="btn btn-success" id="fcStartBtn" disabled>Start Polling</button>
+      <button class="btn btn-secondary" id="fcStopBtn" disabled>Stop</button>
+    </div>
+    <div class="field-hint" style="margin-top:8px;">Polls one signed claim every 12 seconds until a grant lands (max ~60 min per session). A refill needs at least 0.5 FLOP already spent on inference.</div>
+
+    <div class="output" id="fcStatus"></div>
+    <div class="output fc-log" id="fcLog"></div>
+  </section>
+
   <!-- INFO -->
   <div class="callout note">
     <span class="callout-icon">💡</span>
@@ -825,6 +890,7 @@
 </footer>
 
 <script src="nacl.min.js"></script>
+<script src="faucet.js"></script>
 <script>
 /* ==================== I18N ==================== */
 /* Real translations for the main UI. The language switcher applies these;
