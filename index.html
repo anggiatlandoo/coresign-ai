@@ -516,8 +516,8 @@
 
   /* ============ ROOM READER (STEP 4) ============ */
   .check-row { display: flex; gap: 18px; flex-wrap: wrap; }
-  .check { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text); cursor: pointer; padding: 10px 12px; min-height: 44px; }
-  .check input { width: 26px; height: 26px; flex-shrink: 0; margin: 0; accent-color: var(--accent); }
+  label.check { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text); cursor: pointer; padding: 10px 12px; min-height: 44px; }
+  label.check input { width: 26px; height: 26px; flex-shrink: 0; margin: 0; accent-color: var(--accent); }
   .reader-meta { font-size: 12px; color: var(--text-2); margin-top: 12px; display: none; }
   .reader-meta.show { display: block; }
   .reader-list { margin-top: 10px; display: none; flex-direction: column; gap: 8px; max-height: 380px; overflow-y: auto; }
@@ -841,9 +841,9 @@
 
     <div class="field">
       <label>Claim path</label>
-      <div class="check-row">
-        <label class="check"><input type="radio" name="fcPath" id="fcPathDirect" checked> <span>Direct — from this browser (recommended, your own IP)</span></label>
-        <label class="check"><input type="radio" name="fcPath" id="fcPathProxy"> <span>Via CoreSign proxy (fallback — shared IP, readable reply)</span></label>
+      <div class="btn-row">
+        <button class="btn btn-success" id="fcPathDirectBtn" style="flex:1;">Direct — from this browser</button>
+        <button class="btn btn-secondary" id="fcPathProxyBtn" style="flex:1;">Via CoreSign proxy</button>
       </div>
       <div class="field-hint">Direct: the claim is sent straight from your browser, so it races from your own IP — but the faucet's reply cannot be read from this site, so a grant is confirmed by your on-chain balance instead. Proxy: the reply (including the tx hash) is readable, but the claim travels from a shared server IP.</div>
     </div>

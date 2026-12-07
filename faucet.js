@@ -59,6 +59,7 @@
   var keypair = null;             /* sr25519 {publicKey, secretKey} or null */
   var address = '';
   var confirmed = false;          /* user confirmed the derived address */
+  var useProxy = false;           /* claim path: false = direct, true = proxy */
   var nonce = '';
   var busyRefusals = 0;
   var attempts = 0;
@@ -108,6 +109,14 @@
       b.classList.toggle('btn-secondary', !v);
     }
     el('fcStartBtn').disabled = !v || !keypair;
+  }
+
+  /* Claim path is also buttons (same tap problem as the checkbox). */
+  function setPath(proxy) {
+    useProxy = proxy;
+    var d = el('fcPathDirectBtn'), p = el('fcPathProxyBtn');
+    if (d) { d.classList.toggle('btn-success', !proxy); d.classList.toggle('btn-secondary', proxy); }
+    if (p) { p.classList.toggle('btn-success', proxy); p.classList.toggle('btn-secondary', !proxy); }
   }
 
   /* ---------------- wipe: seed + keypair must not survive ---------------- */
@@ -330,8 +339,8 @@
     el('fcDeriveBtn').disabled = running;
     el('fcSeed').disabled = running;
     el('fcDryBtn').disabled = running || !keypair;
-    el('fcPathDirect').disabled = running;
-    el('fcPathProxy').disabled = running;
+    el('fcPathDirectBtn').disabled = running;
+    el('fcPathProxyBtn').disabled = running;
   }
   function refreshBalanceLine() {
     var n = el('fcBalance');
@@ -408,7 +417,7 @@
       fcShow('fcStatus', '⚠️ Tap the button confirming the derived address matches your Flop wallet.', 'error');
       return;
     }
-    var useProxy = el('fcPathProxy').checked;
+    /* claim path comes from setPath() (useProxy state), not a radio. */
     var gen = ++pollGen;
     setRunning(true);
     fcShow('fcStatus', 'Pre-flight checks…', '');
@@ -569,6 +578,8 @@
     if (!keypair) { fcShow('fcStatus', '⚠️ Derive your address first.', 'error'); return; }
     setConfirmed(!confirmed);
   });
+  el('fcPathDirectBtn').addEventListener('click', function () { setPath(false); });
+  el('fcPathProxyBtn').addEventListener('click', function () { setPath(true); });
   /* Editing the seed after deriving invalidates the derived address. */
   el('fcSeed').addEventListener('input', function () {
     if (keypair) {
