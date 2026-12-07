@@ -780,9 +780,9 @@
       <div class="field-hint" id="readRoomHint">Empty = use the room from Step 2.</div>
     </div>
 
-    <div class="field check-row">
-      <label class="check"><input type="checkbox" id="readMineOnly"> <span id="readMineLabel">Only my DID</span></label>
-      <label class="check"><input type="checkbox" id="readAuto"> <span id="readAutoLabel">Auto-refresh</span></label>
+    <div class="btn-row">
+      <button class="btn btn-secondary" id="readMineBtn" style="flex:1;">Only my DID • OFF</button>
+      <button class="btn btn-secondary" id="readAutoBtn" style="flex:1;">Auto-refresh • OFF</button>
     </div>
 
     <div class="btn-row">
@@ -1176,7 +1176,6 @@ const I18N_TEXT = {
   verifyLabel: 'verify.label', verifyBtnText: 'verify.btn',
   step4Title: 'step4.title', step4Sub: 'step4.sub',
   readRoomLabel: 'read.room.label', readRoomHint: 'read.room.hint',
-  readMineLabel: 'read.mine', readAutoLabel: 'read.auto',
   readBtnText: 'read.btn', readStopBtn: 'read.stop',
   tipText: 'tip.text', disclaimerText: 'disclaimer.text',
   footerText: 'footer.text'
@@ -1204,6 +1203,7 @@ function applyLang(code) {
     const el = document.getElementById(id);
     if (el) el.placeholder = t(key);
   }
+  if (typeof syncReaderButtons === 'function') syncReaderButtons();
 }
 
 /* ==================== THEME (light/dark) ==================== */
@@ -1569,8 +1569,24 @@ function renderReaderMessage(m, mine) {
   return wrap;
 }
 
+/* Reader toggles are buttons, not checkboxes: <label> taps did not register
+   on some Android browsers. Same state, easier target. */
+let readMine = false, readAutoState = false;
+function syncReaderButtons() {
+  const m = document.getElementById('readMineBtn');
+  if (m) { m.textContent = t('read.mine') + (readMine ? ' • ON' : ' • OFF'); m.classList.toggle('btn-success', readMine); m.classList.toggle('btn-secondary', !readMine); }
+  const a = document.getElementById('readAutoBtn');
+  if (a) { a.textContent = t('read.auto') + (readAutoState ? ' • ON' : ' • OFF'); a.classList.toggle('btn-success', readAutoState); a.classList.toggle('btn-secondary', !readAutoState); }
+}
+function setReadMine(v) { readMine = v; syncReaderButtons(); }
+function setReadAuto(v) {
+  readAutoState = v; syncReaderButtons();
+  if (v) { if (!readState.room) { loadReader(); return; } startReaderAuto(); }
+  else stopReaderAuto();
+}
+
 function readerFilter(m) {
-  if (!document.getElementById('readMineOnly').checked) return true;
+  if (!readMine) return true;
   const key = readMineKey();
   if (!key) return true; /* no DID entered yet — show everything */
   return (m.from || '').includes(key);
@@ -1647,11 +1663,11 @@ async function loadReader() {
     showOutput('readOutput', '⚠️ Room name must be lowercase letters, digits, - or _, up to 48 chars.', 'error');
     return;
   }
-  if (document.getElementById('readMineOnly').checked && !readMineKey()) {
+  if (readMine && !readMineKey()) {
     showOutput('readOutput', '⚠️ "Only my DID" needs your DID — enter it in Step 2 first.', 'error');
     return;
   }
-  const wasAuto = document.getElementById('readAuto').checked;
+  const wasAuto = readAutoState;
   stopReaderAuto();
   readState.room = room;
   readState.lastSeq = 0;
@@ -1674,20 +1690,14 @@ async function loadReader() {
 
 document.getElementById('readBtn').addEventListener('click', loadReader);
 document.getElementById('readStopBtn').addEventListener('click', () => {
-  stopReaderAuto();
-  document.getElementById('readAuto').checked = false;
+  setReadAuto(false);
   const meta = document.getElementById('readMeta');
   meta.textContent = '';
   meta.classList.remove('show');
 });
-document.getElementById('readAuto').addEventListener('change', (e) => {
-  if (e.target.checked) {
-    if (!readState.room) { loadReader(); return; }
-    startReaderAuto();
-  } else {
-    stopReaderAuto();
-  }
-});
+document.getElementById('readMineBtn').addEventListener('click', () => setReadMine(!readMine));
+document.getElementById('readAutoBtn').addEventListener('click', () => setReadAuto(!readAutoState));
+syncReaderButtons();
 </script>
 
 
