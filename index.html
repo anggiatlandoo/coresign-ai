@@ -516,8 +516,8 @@
 
   /* ============ ROOM READER (STEP 4) ============ */
   .check-row { display: flex; gap: 18px; flex-wrap: wrap; }
-  .check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text); cursor: pointer; padding: 6px 0; }
-  .check input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .check { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text); cursor: pointer; padding: 10px 12px; min-height: 44px; }
+  .check input { width: 26px; height: 26px; flex-shrink: 0; margin: 0; accent-color: var(--accent); }
   .reader-meta { font-size: 12px; color: var(--text-2); margin-top: 12px; display: none; }
   .reader-meta.show { display: block; }
   .reader-list { margin-top: 10px; display: none; flex-direction: column; gap: 8px; max-height: 380px; overflow-y: auto; }
@@ -826,8 +826,8 @@
 
     <div class="output" id="fcAddress"></div>
 
-    <div class="field check-row" style="margin-top:12px;">
-      <label class="check"><input type="checkbox" id="fcConfirm"> <span>This address matches my Flop wallet</span></label>
+    <div class="btn-row" style="margin-top:12px;">
+      <button class="btn btn-secondary" id="fcConfirmBtn" style="flex:1;">✓ This address matches my Flop wallet</button>
     </div>
 
     <div class="field">

@@ -58,6 +58,7 @@
   /* ---------------- in-memory state (never persisted) ---------------- */
   var keypair = null;             /* sr25519 {publicKey, secretKey} or null */
   var address = '';
+  var confirmed = false;          /* user confirmed the derived address */
   var nonce = '';
   var busyRefusals = 0;
   var attempts = 0;
@@ -95,6 +96,20 @@
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function flopOf(planck) { return Number(planck) / PLANCK_PER_FLOP; }
 
+  /* ---------------- address confirmation (button, not checkbox) ---------- */
+  /* Checkboxes did not respond to taps on some Android browsers, so the
+     confirmation is a big button instead. Same gate, easier target. */
+  function setConfirmed(v) {
+    confirmed = v;
+    var b = el('fcConfirmBtn');
+    if (b) {
+      b.textContent = v ? '✓ Address confirmed' : '✓ This address matches my Flop wallet';
+      b.classList.toggle('btn-success', v);
+      b.classList.toggle('btn-secondary', !v);
+    }
+    el('fcStartBtn').disabled = !v || !keypair;
+  }
+
   /* ---------------- wipe: seed + keypair must not survive ---------------- */
   function wipeSecrets(reason) {
     if (keypair) {
@@ -108,8 +123,7 @@
     if (seed) seed.value = '';
     var addr = el('fcAddress');
     if (addr) { addr.textContent = ''; addr.className = 'output'; }
-    var confirm = el('fcConfirm');
-    if (confirm) confirm.checked = false;
+    setConfirmed(false);
     el('fcStartBtn').disabled = true;
     el('fcDryBtn').disabled = true;
     if (reason) fcLog('Secrets wiped (' + reason + ').');
@@ -310,7 +324,8 @@
   /* ---------------- UI state ---------------- */
   function setRunning(running) {
     polling = running;
-    el('fcStartBtn').disabled = running || !keypair;
+    el('fcStartBtn').disabled = running || !keypair || !confirmed;
+    el('fcConfirmBtn').disabled = running;
     el('fcStopBtn').disabled = !running;
     el('fcDeriveBtn').disabled = running;
     el('fcSeed').disabled = running;
@@ -351,9 +366,9 @@
     try { mini.fill(0); } catch (e) {}
     keypair = kp;
     address = P().encodeAddress(kp.publicKey, 42);
-    fcShow('fcAddress', 'Derived wallet address:\n' + address + '\n\nCheck it matches your Flop wallet, then tick the box below.', 'success');
+    fcShow('fcAddress', 'Derived wallet address:\n' + address + '\n\nCheck it matches your Flop wallet, then tap the button below.', 'success');
     fcHide('fcStatus');
-    el('fcConfirm').checked = false;
+    setConfirmed(false);
     el('fcStartBtn').disabled = true;
     el('fcDryBtn').disabled = false;
     fcLog('Address derived (sr25519). Waiting for your confirmation.');
@@ -389,8 +404,8 @@
   /* ---------------- polling ---------------- */
   async function startPolling() {
     if (!keypair || !address) { fcShow('fcStatus', '⚠️ Derive your address first.', 'error'); return; }
-    if (!el('fcConfirm').checked) {
-      fcShow('fcStatus', '⚠️ Tick the box confirming the derived address matches your Flop wallet.', 'error');
+    if (!confirmed) {
+      fcShow('fcStatus', '⚠️ Tap the button confirming the derived address matches your Flop wallet.', 'error');
       return;
     }
     var useProxy = el('fcPathProxy').checked;
@@ -550,8 +565,9 @@
       fcShow('fcLimits', '❌ Could not read the faucet limits: ' + e.message, 'error');
     }
   });
-  el('fcConfirm').addEventListener('change', function (e) {
-    el('fcStartBtn').disabled = !e.target.checked || !keypair;
+  el('fcConfirmBtn').addEventListener('click', function () {
+    if (!keypair) { fcShow('fcStatus', '⚠️ Derive your address first.', 'error'); return; }
+    setConfirmed(!confirmed);
   });
   /* Editing the seed after deriving invalidates the derived address. */
   el('fcSeed').addEventListener('input', function () {
