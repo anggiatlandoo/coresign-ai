@@ -52,6 +52,8 @@
   var MAX_ATTEMPTS = 300;         /* ~60 min session cap */
   var BALANCE_SKIP_FLOP = 10;     /* already-funded guard */
   var LAND_DELTA_FLOP = 9;        /* balance jump that proves a grant landed */
+  var QUEUE_GATE = 25;            /* queue below this = dip open, worth trying */
+  var QUEUE_REFRESH_MS = 30000;   /* live queue status refresh interval */
   var WS_TIMEOUT_MS = 15000;
   var PLANCK_PER_FLOP = 1e18;
 
@@ -65,6 +67,7 @@
   var attempts = 0;
   var polling = false;
   var pollGen = 0;
+  var queueTimer = null;          /* live queue status refresh interval */
   var baselineFree = null;        /* BigInt planck or null when unreadable */
   var ws = null;
   var wsId = 0;
@@ -236,6 +239,36 @@
       + '  ·  Cooldown: 24 h'
       + '\nPer-IP caps: 3 claims/day per IP, 20/day per IP range.'
       + '\nRefill needs at least ' + (agent.minimumRefillSpendFlop || '0.5') + ' FLOP already spent on inference.';
+  }
+
+  /* ---------------- live queue status ---------------- */
+  /* One prominent line so nobody tries while the queue is full and
+     wonders why nothing lands. Same 25 gate the auto-claim uses:
+     below 25 the dip is open. Pure function — tested, no DOM inside. */
+  function queueVerdict(pendingGrants) {
+    if (typeof pendingGrants !== 'number') {
+      return { text: 'Queue status unavailable right now — press Refresh Limits to retry.', type: 'error' };
+    }
+    if (pendingGrants === 0) {
+      return { text: '🎉 Queue is EMPTY (0 waiting) — now is the best time to try.', type: 'success' };
+    }
+    if (pendingGrants < QUEUE_GATE) {
+      return { text: '🟢 Dip open! Only ' + pendingGrants + ' waiting (under ' + QUEUE_GATE + ') — a good time to try.', type: 'success' };
+    }
+    return { text: '🔴 Queue is full (' + pendingGrants + ' waiting) — wait until it drops below ' + QUEUE_GATE + ' before trying.', type: 'error' };
+  }
+  /* Refreshes the queue line AND the limits block from one /limits
+     fetch. Runs on load, every 30 s, and on Refresh Limits. */
+  function refreshQueue() {
+    return getLimits().then(function (limits) {
+      var v = queueVerdict(limits.faucet && limits.faucet.pendingGrants);
+      var time = new Date().toLocaleTimeString();
+      fcShow('fcQueue', v.text + ' (Updated ' + time + ')', v.type);
+      fcShow('fcLimits', limitsText(limits), '');
+    }).catch(function (e) {
+      fcShow('fcQueue', 'Queue status unavailable right now: ' + e.message, 'error');
+      fcShow('fcLimits', 'Could not read the faucet limits right now: ' + e.message + '\nPress Refresh Limits to retry.', 'error');
+    });
   }
 
   /* ---------------- balance over raw WebSocket JSON-RPC ---------------- */
@@ -566,14 +599,7 @@
   el('fcDryBtn').addEventListener('click', dryRun);
   el('fcStartBtn').addEventListener('click', startPolling);
   el('fcStopBtn').addEventListener('click', function () { stopPolling(true); });
-  el('fcRefreshLimits').addEventListener('click', async function () {
-    try {
-      var limits = await getLimits();
-      fcShow('fcLimits', limitsText(limits), '');
-    } catch (e) {
-      fcShow('fcLimits', '❌ Could not read the faucet limits: ' + e.message, 'error');
-    }
-  });
+  el('fcRefreshLimits').addEventListener('click', function () { refreshQueue(); });
   el('fcConfirmBtn').addEventListener('click', function () {
     if (!keypair) { fcShow('fcStatus', '⚠️ Derive your address first.', 'error'); return; }
     setConfirmed(!confirmed);
@@ -590,14 +616,12 @@
   });
   /* The seed must not survive a tab close or navigation — stop any
      polling loop too, so a hidden page never keeps signing. */
-  window.addEventListener('pagehide', function () { stopPolling(false); wipeSecrets('page hidden'); });
-  window.addEventListener('beforeunload', function () { stopPolling(false); wipeSecrets('page unloading'); });
-  /* Load the limits once so the user sees the live queue before deciding. */
-  getLimits().then(function (limits) {
-    fcShow('fcLimits', limitsText(limits), '');
-  }).catch(function (e) {
-    fcShow('fcLimits', 'Could not read the faucet limits right now: ' + e.message + '\nPress Refresh Limits to retry.', 'error');
-  });
+  window.addEventListener('pagehide', function () { stopPolling(false); wipeSecrets('page hidden'); if (queueTimer) { clearInterval(queueTimer); queueTimer = null; } });
+  window.addEventListener('beforeunload', function () { stopPolling(false); wipeSecrets('page unloading'); if (queueTimer) { clearInterval(queueTimer); queueTimer = null; } });
+  /* Live queue status: refresh on load and every 30 s, so the user
+     sees whether the dip is open before deciding to try. */
+  refreshQueue();
+  queueTimer = setInterval(refreshQueue, QUEUE_REFRESH_MS);
 
   /* Test hooks: pure protocol helpers, no secrets involved. */
   window.__coresignFaucet = {
@@ -605,6 +629,7 @@
     storageKeyFor: storageKeyFor,
     decodeFreeBalance: decodeFreeBalance,
     classifyResult: classifyResult,
+    queueVerdict: queueVerdict,
     genesisHash: GENESIS_HASH,
     pollMs: POLL_MS
   };
